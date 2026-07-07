@@ -93,7 +93,10 @@ export async function runOpenAICompatibleAgent(opts: RunAgentOptions): Promise<{
       messages = compact(messages, maxInputTokens);
       const response = await chat(runtime, messages, maxOutput, usage, signal, {
         tools,
-        toolChoice: "auto",
+        // Reasoning models (e.g. Qwen-AgentWorld) tend to "think through" the whole
+        // review under "auto" and never emit a tool call. Force one repo inspection on
+        // the first iteration when a workspace is available, then let the model decide.
+        toolChoice: iteration === 0 && workspace ? "required" : "auto",
         enableThinking: opts.enableThinking
       });
       const message = response.choices[0]?.message;
