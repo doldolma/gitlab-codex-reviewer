@@ -2,7 +2,7 @@ name: gitlab-codex-reviewer
 
 services:
   app:
-    image: ghcr.io/doldolma/gitlab-bot:${IMAGE_TAG:-latest}
+    image: ghcr.io/doldolma/gitlab-codex-reviewer:${IMAGE_TAG:-latest}
     env_file:
       - .env
     ports:

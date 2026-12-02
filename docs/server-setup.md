@@ -49,7 +49,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose는 `ghcr.io/doldolma/gitlab-bot:${IMAGE_TAG:-latest}` image를 사용하고 `app` 서비스 하나만 실행합니다. 컨테이너 안에서 다음 순서로 시작합니다.
+Compose는 `ghcr.io/doldolma/gitlab-codex-reviewer:${IMAGE_TAG:-latest}` image를 사용하고 `app` 서비스 하나만 실행합니다. 컨테이너 안에서 다음 순서로 시작합니다.
 
 1. Prisma migration 적용
 2. Next.js standalone server 시작
@@ -147,7 +147,7 @@ GitHub에서 `v*.*.*` tag를 push하면 GitHub Actions가 Docker image를 GHCR�
 
 예를 들어 `v1.2.3` tag는 다음 image tag를 만듭니다.
 
-- `ghcr.io/doldolma/gitlab-bot:1.2.3`
-- `ghcr.io/doldolma/gitlab-bot:1.2`
-- `ghcr.io/doldolma/gitlab-bot:latest`
-- `ghcr.io/doldolma/gitlab-bot:sha-<shortsha>`
+- `ghcr.io/doldolma/gitlab-codex-reviewer:1.2.3`
+- `ghcr.io/doldolma/gitlab-codex-reviewer:1.2`
+- `ghcr.io/doldolma/gitlab-codex-reviewer:latest`
+- `ghcr.io/doldolma/gitlab-codex-reviewer:sha-<shortsha>`
