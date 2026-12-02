@@ -71,7 +71,7 @@ Claude Agent SDK(`@anthropic-ai/claude-agent-sdk`)로 리뷰합니다. SDK가 �
 
 - 리뷰·트리아지·릴리즈노트는 checkout된 workspace에서 `Read`, `Grep`, `Glob`, `Bash` 도구만 쓸 수 있습니다. `REVIEW_WEB_TOOLS`가 켜져 있으면 `WebSearch`, `WebFetch`도 허용됩니다. 그 밖의 도구 호출은 거부됩니다.
 - MR 브랜치에 들어 있는 `.claude/` 설정, hook, `CLAUDE.md`, `.mcp.json`은 자동으로 불러오지 않습니다.
-- Claude Code 프로세스에는 토큰과 실행에 필요한 환경변수만 넘깁니다. 서버 `.env`의 비밀값은 넘기지 않고, Bash 명령 환경에서는 자격증명을 한 번 더 지웁니다.
+- Claude Code 프로세스에는 토큰과 실행에 필요한 환경변수만 넘깁니다. 서버 `.env`의 비밀값은 넘기지 않습니다. Bash 명령 환경에서 자격증명을 지우는 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`은 리눅스에서 bubblewrap이 필요해 Docker 이미지에서는 Claude가 시작하지 못하므로 쓰지 않습니다.
 - 리뷰 결과와 도구 출력 미리보기에서 `sk-ant-`로 시작하는 값은 가립니다.
 - Claude Code 설정 디렉터리는 `.data/claude`입니다.
 

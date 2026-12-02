@@ -154,7 +154,8 @@ describe("runClaudeAgent", () => {
       });
       const env = captured.options?.env ?? {};
       expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN);
-      expect(env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB).toBe("1");
+      // Needs bubblewrap on Linux; setting it stops Claude Code from starting in the Docker image.
+      expect(env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB).toBeUndefined();
       expect(env.CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBe("1");
       expect(env.CLAUDE_CONFIG_DIR).toBe(join(workspace, ".claude-config"));
       expect(env.PATH).toBe(process.env.PATH);
@@ -342,7 +343,6 @@ describe("Claude helpers", () => {
       HOME: "/home/node",
       CLAUDE_CODE_OAUTH_TOKEN: TOKEN,
       CLAUDE_CONFIG_DIR: "/data/claude",
-      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1",
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
       DISABLE_AUTOUPDATER: "1"
     });

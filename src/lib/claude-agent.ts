@@ -184,8 +184,10 @@ export function buildClaudeEnv(
   }
   env.CLAUDE_CODE_OAUTH_TOKEN = oauthToken;
   if (base.claudeConfigDir) env.CLAUDE_CONFIG_DIR = base.claudeConfigDir;
-  // Strip credentials from the environments of the Bash commands the agent runs.
-  env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1";
+  // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB is deliberately not set: on Linux it needs
+  // bubblewrap, which the Docker image lacks (and Docker usually blocks the user
+  // namespaces it needs), so Claude Code would refuse to start. The allowlist
+  // above keeps server secrets out; published output masks the token instead.
   env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
   env.DISABLE_AUTOUPDATER = "1";
   return env;
