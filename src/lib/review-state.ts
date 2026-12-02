@@ -2051,6 +2051,12 @@ export class ReviewStateStore {
         current.triageUsed = booleanFromMetadata(metadata, "triageUsed");
         current.triageRiskLevel = stringFromMetadata(metadata, "triageRiskLevel");
         current.triageReason = stringFromMetadata(metadata, "triageReason");
+        // A re-run appends to the same run: drop the previous attempt's usage so it
+        // is not shown next to the new model before the new attempt reports its own.
+        current.inputTokens = null;
+        current.outputTokens = null;
+        current.reasoningTokens = null;
+        current.totalTokens = null;
       }
       if (row.step === "codex_usage") {
         current.inputTokens = numberFromMetadata(metadata, "inputTokens") ?? numberFromMetadata(metadata, "input_tokens");

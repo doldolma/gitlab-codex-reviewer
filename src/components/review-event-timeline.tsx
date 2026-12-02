@@ -439,7 +439,9 @@ const RELEASE_NOTE_EVENT_MESSAGES: Record<string, string> = {
 };
 
 function reviewModelLabel(events: ReviewEvent[]): string | null {
-  const metadata = events.find((event) => event.step === "codex_started")?.metadata;
+  // Re-running or retrying a commit reuses its run and appends events, so the
+  // latest start event describes the review that is running now.
+  const metadata = [...events].reverse().find((event) => event.step === "codex_started")?.metadata;
   const model = metadata?.model;
   const provider = metadata?.providerLabel;
   const effort = metadata?.modelReasoningEffort;
