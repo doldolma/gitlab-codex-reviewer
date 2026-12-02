@@ -7,6 +7,7 @@ import {
   apiGet,
   apiSend,
   type AdminUser,
+  type AiReviewProvider,
   type AuthStatus,
   type CodexReviewSettings,
   type ReviewerBotStatus,
@@ -25,8 +26,10 @@ export default function SettingsPage() {
   const [roleError, setRoleError] = useState<string | null>(null);
   const [botToken, setBotToken] = useState("");
   const [botError, setBotError] = useState<string | null>(null);
-  const [reviewProvider, setReviewProvider] = useState<"codex" | "openai_compatible">("codex");
+  const [reviewProvider, setReviewProvider] = useState<AiReviewProvider>("codex");
   const [codexModel, setCodexModel] = useState("");
+  const [claudeModel, setClaudeModel] = useState("");
+  const [claudeToken, setClaudeToken] = useState("");
   const [compatibleBaseUrl, setCompatibleBaseUrl] = useState("");
   const [compatibleModel, setCompatibleModel] = useState("");
   const [compatibleContextWindow, setCompatibleContextWindow] = useState("131072");
@@ -93,19 +96,26 @@ export default function SettingsPage() {
         body: JSON.stringify(
           reviewProvider === "codex"
             ? { provider: "codex", model: codexModel }
-            : {
-                provider: "openai_compatible",
-                baseUrl: compatibleBaseUrl,
-                model: compatibleModel,
-                contextWindow: Number(compatibleContextWindow),
-                ...(compatibleApiKey.trim() ? { apiKey: compatibleApiKey.trim() } : {}),
-                ...(clearCompatibleApiKey ? { clearApiKey: true } : {})
-              }
+            : reviewProvider === "claude"
+              ? {
+                  provider: "claude",
+                  model: claudeModel,
+                  ...(claudeToken.trim() ? { oauthToken: claudeToken.trim() } : {})
+                }
+              : {
+                  provider: "openai_compatible",
+                  baseUrl: compatibleBaseUrl,
+                  model: compatibleModel,
+                  contextWindow: Number(compatibleContextWindow),
+                  ...(compatibleApiKey.trim() ? { apiKey: compatibleApiKey.trim() } : {}),
+                  ...(clearCompatibleApiKey ? { clearApiKey: true } : {})
+                }
         )
       }),
     onSuccess: () => {
       setCompatibleApiKey("");
       setClearCompatibleApiKey(false);
+      setClaudeToken("");
       setReviewSettingsError(null);
       void queryClient.invalidateQueries({ queryKey: ["codex-review-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["codex-status"] });
@@ -124,6 +134,7 @@ export default function SettingsPage() {
     setCompatibleBaseUrl(reviewSettings.data.compatible.baseUrl ?? "");
     setCompatibleModel(reviewSettings.data.compatible.model ?? "");
     setCompatibleContextWindow(String(reviewSettings.data.compatible.contextWindow ?? reviewSettings.data.defaults.compatibleContextWindow));
+    setClaudeModel(reviewSettings.data.claude.model ?? reviewSettings.data.defaults.claudeModel);
   }, [reviewSettings.data]);
 
   const adminCount = users.data?.users.filter((user) => user.role === "admin").length ?? 0;
@@ -187,6 +198,22 @@ export default function SettingsPage() {
                 <code>{formatOptionalDate(reviewSettings.data.compatible.lastVerifiedAt)}</code>
               </div>
             )}
+            {reviewSettings.data?.provider === "claude" && (
+              <>
+                <div>
+                  <span>마지막 연결 검증</span>
+                  <code>{formatOptionalDate(reviewSettings.data.claude.lastVerifiedAt)}</code>
+                </div>
+                <div>
+                  <span>토큰 저장일</span>
+                  <code>{formatOptionalDate(reviewSettings.data.claude.tokenSavedAt)}</code>
+                </div>
+                <div>
+                  <span>토큰 만료 예상</span>
+                  <code>{formatTokenExpiry(reviewSettings.data.claude.tokenSavedAt)}</code>
+                </div>
+              </>
+            )}
           </div>
           {isAdmin && (
             <div className="bot-token-form">
@@ -205,8 +232,15 @@ export default function SettingsPage() {
                 >
                   OpenAI 호환 API
                 </button>
+                <button
+                  type="button"
+                  className={reviewProvider === "claude" ? "active" : ""}
+                  onClick={() => setReviewProvider("claude")}
+                >
+                  Claude 구독
+                </button>
               </div>
-              {reviewProvider === "codex" ? (
+              {reviewProvider === "codex" && (
                 <label>
                   <span>Codex 모델</span>
                   <input
@@ -221,7 +255,42 @@ export default function SettingsPage() {
                     ))}
                   </datalist>
                 </label>
-              ) : (
+              )}
+              {reviewProvider === "claude" && (
+                <>
+                  <label>
+                    <span>Claude 모델</span>
+                    <input
+                      list="claude-review-model-presets"
+                      value={claudeModel}
+                      onChange={(event) => setClaudeModel(event.target.value)}
+                      placeholder={reviewSettings.data?.defaults.claudeModel ?? "claude-opus-5-5"}
+                    />
+                    <datalist id="claude-review-model-presets">
+                      {reviewSettings.data?.claudeModelPresets.map((model) => (
+                        <option key={model} value={model} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label>
+                    <span>구독 토큰 {reviewSettings.data?.claude.tokenConfigured ? "(저장됨)" : "(필수)"}</span>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={claudeToken}
+                      onChange={(event) => setClaudeToken(event.target.value)}
+                      placeholder={
+                        reviewSettings.data?.claude.tokenConfigured ? "비워두면 기존 토큰 유지" : "claude setup-token 출력값"
+                      }
+                    />
+                  </label>
+                  <p className="subtle">
+                    터미널에서 <code>claude setup-token</code>을 실행해 받은 토큰(1년 유효)을 넣으세요. 리뷰 사용량은 이 토큰을
+                    발급한 계정의 Claude 구독 한도에서 빠집니다.
+                  </p>
+                </>
+              )}
+              {reviewProvider === "openai_compatible" && (
                 <>
                   <label>
                     <span>Base URL</span>
@@ -285,14 +354,16 @@ export default function SettingsPage() {
                     updateReviewSettings.isPending ||
                     (reviewProvider === "codex"
                       ? !codexModel.trim()
-                      : !compatibleBaseUrl.trim() || !compatibleModel.trim() || !compatibleContextWindow.trim())
+                      : reviewProvider === "claude"
+                        ? !claudeModel.trim() || (!claudeToken.trim() && !reviewSettings.data?.claude.tokenConfigured)
+                        : !compatibleBaseUrl.trim() || !compatibleModel.trim() || !compatibleContextWindow.trim())
                   }
                 >
                   {updateReviewSettings.isPending
                     ? "연결 검증 중..."
-                    : reviewProvider === "openai_compatible"
-                      ? "연결 테스트 후 적용"
-                      : "설정 저장"}
+                    : reviewProvider === "codex"
+                      ? "설정 저장"
+                      : "연결 테스트 후 적용"}
                 </button>
               </div>
             </div>
@@ -425,4 +496,13 @@ function roleLabel(role: UserRole): string {
 
 function formatOptionalDate(value: string | null | undefined): string {
   return value ? new Date(value).toLocaleString() : "기본값 사용";
+}
+
+/** `claude setup-token` tokens last one year; the token itself carries no readable expiry. */
+function formatTokenExpiry(savedAt: string | null | undefined): string {
+  if (!savedAt) return "토큰 없음";
+  const expiry = new Date(savedAt);
+  if (Number.isNaN(expiry.getTime())) return "알 수 없음";
+  expiry.setFullYear(expiry.getFullYear() + 1);
+  return `${expiry.toLocaleDateString()} 무렵`;
 }

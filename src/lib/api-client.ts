@@ -1,4 +1,5 @@
 export type UserRole = "admin" | "user";
+export type AiReviewProvider = "codex" | "openai_compatible" | "claude";
 export type CodexReviewReasoningEffort = "minimal" | "low" | "medium" | "high" | "xhigh";
 export type ReviewStrategy = "auto" | "fast" | "balanced" | "thorough";
 export type ReviewProfile = "chill" | "assertive";
@@ -17,11 +18,13 @@ export type CodexStatus = {
   authMode: string | null;
   email: string | null;
   planType: string | null;
-  reviewProvider: "codex" | "openai_compatible";
+  reviewProvider: AiReviewProvider;
   reviewProviderLabel: string;
   reviewModel: string;
   reviewStrategyMode: "project";
   compatibleLastVerifiedAt: string | null;
+  claudeLastVerifiedAt: string | null;
+  claudeTokenSavedAt: string | null;
   managedByAdmin?: boolean;
   error?: string;
 };
@@ -40,7 +43,7 @@ export type ReviewerBotStatus = {
 };
 
 export type CodexReviewSettings = {
-  provider: "codex" | "openai_compatible";
+  provider: AiReviewProvider;
   providerLabel: string;
   model: string;
   codexModel: string;
@@ -51,6 +54,12 @@ export type CodexReviewSettings = {
     apiKeyConfigured: boolean;
     lastVerifiedAt: string | null;
   };
+  claude: {
+    model: string | null;
+    tokenConfigured: boolean;
+    tokenSavedAt: string | null;
+    lastVerifiedAt: string | null;
+  };
   isDefault: boolean;
   updatedByUserId: number | null;
   updatedAt: string | null;
@@ -58,8 +67,10 @@ export type CodexReviewSettings = {
     provider: "codex";
     codexModel: string;
     compatibleContextWindow: number;
+    claudeModel: string;
   };
   modelPresets: string[];
+  claudeModelPresets: string[];
   strategyMode: "project";
 };
 

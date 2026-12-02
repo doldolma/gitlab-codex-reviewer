@@ -616,7 +616,13 @@ class UsageAccumulator {
     this.output += completion ?? 0;
   }
   toUsage(): Usage {
-    return { input_tokens: this.input, cached_input_tokens: 0, output_tokens: this.output, reasoning_output_tokens: 0 } as Usage;
+    return {
+      input_tokens: this.input,
+      cached_input_tokens: 0,
+      cache_write_input_tokens: 0,
+      output_tokens: this.output,
+      reasoning_output_tokens: 0
+    } as Usage;
   }
 }
 

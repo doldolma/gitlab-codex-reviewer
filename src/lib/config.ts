@@ -58,6 +58,8 @@ export function loadConfig() {
     codexHome,
     codexBin: resolveCodexBin(appRoot),
     codexSandboxMode: resolveCodexSandboxMode(),
+    claudeConfigDir: resolveClaudeConfigDir(appRoot),
+    claudeBin: resolveClaudeBin(appRoot),
     workspaceRoot,
     pollIntervalSeconds: DEFAULT_POLL_INTERVAL_SECONDS,
     reviewConcurrency: DEFAULT_REVIEW_CONCURRENCY,
@@ -81,6 +83,25 @@ export function resolveCodexBin(appRoot = process.cwd()): string {
   const localBin = resolve(appRoot, "node_modules", ".bin", process.platform === "win32" ? "codex.cmd" : "codex");
   if (existsSync(localBin)) return localBin;
   return "codex";
+}
+
+export function resolveClaudeConfigDir(appRoot = process.cwd()): string {
+  return resolve(appRoot, ".data", "claude");
+}
+
+/**
+ * The native Claude Code binary the Agent SDK installs as a per-platform optional
+ * dependency. Resolving it from the app root keeps the bundled Next.js server
+ * from depending on the SDK's own lookup; undefined falls back to that lookup.
+ */
+export function resolveClaudeBin(appRoot = process.cwd()): string | undefined {
+  const platform = `${process.platform}-${process.arch}`;
+  const binary = process.platform === "win32" ? "claude.exe" : "claude";
+  for (const variant of [platform, `${platform}-musl`]) {
+    const candidate = resolve(appRoot, "node_modules", "@anthropic-ai", `claude-agent-sdk-${variant}`, binary);
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
 }
 
 export function resolveCodexSandboxMode(): CodexSandboxMode {

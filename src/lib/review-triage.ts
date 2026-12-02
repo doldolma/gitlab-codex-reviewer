@@ -5,12 +5,14 @@ import {
   type CodexReviewReasoningEffort
 } from "./codex-review-settings";
 import { createCodexRuntime } from "./codex-runtime";
+import { runClaudeAgent, toClaudeEffort, type ClaudeRuntimeBaseOptions } from "./claude-agent";
 import { runOpenAICompatibleAgent, splitPrompt } from "./openai-compatible-agent";
 import type { ReviewPromptInput } from "./prompts";
 import { REVIEW_PROMPT_VERSION } from "./prompts";
 import type { ReviewRiskLevel } from "./review-strategy";
 
 const TRIAGE_MAX_OUTPUT_TOKENS = 2_048;
+const TRIAGE_CLAUDE_MAX_TURNS = 12;
 
 export const TRIAGE_OUTPUT_SCHEMA = {
   type: "object",
@@ -109,6 +111,33 @@ export class OpenAICompatibleTriageEngine implements ReviewTriageRunner {
     const trimmed = raw.trim();
     if (!trimmed) throw new Error("AI triage response was empty");
     return { ...parseTriageResult(trimmed), raw: trimmed, usage };
+  }
+}
+
+export class ClaudeTriageEngine implements ReviewTriageRunner {
+  constructor(private readonly options: ClaudeRuntimeBaseOptions = {}) {}
+
+  async triage(
+    input: ReviewTriageInput,
+    settings: CodexReviewModelSettings,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<ReviewTriageResult> {
+    if (settings.provider !== "claude") {
+      throw new Error("ClaudeTriageEngine requires the claude provider");
+    }
+    const { system, user } = splitPrompt(buildTriagePrompt(input));
+    const { raw, usage } = await runClaudeAgent({
+      base: this.options,
+      runtime: { model: settings.model, oauthToken: settings.oauthToken },
+      system,
+      user,
+      outputSchema: TRIAGE_OUTPUT_SCHEMA,
+      workspace: input.workingDirectory ?? null,
+      effort: toClaudeEffort(TRIAGE_CODEX_REVIEW_REASONING_EFFORT),
+      maxTurns: TRIAGE_CLAUDE_MAX_TURNS,
+      signal: options.signal
+    });
+    return { ...parseTriageResult(raw), raw, usage };
   }
 }
 

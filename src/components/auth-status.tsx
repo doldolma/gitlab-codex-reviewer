@@ -11,7 +11,9 @@ export function AuthStatusPanel() {
   const codex = useQuery({ queryKey: ["codex-status"], queryFn: () => apiGet<CodexStatus>("/api/codex/status"), retry: false });
   const reviewerBot = useQuery({ queryKey: ["reviewer-bot-status"], queryFn: () => apiGet<ReviewerBotStatus>("/api/reviewer-bot/status") });
   const isAdmin = auth.data?.currentUser?.role === "admin";
-  const usesCodexAccount = codex.data?.reviewProvider !== "openai_compatible";
+  const usesCodexAccount = (codex.data?.reviewProvider ?? "codex") === "codex";
+  const providerLastVerifiedAt =
+    codex.data?.reviewProvider === "claude" ? codex.data.claudeLastVerifiedAt : codex.data?.compatibleLastVerifiedAt;
   const codexAccountDetail = codex.data?.authenticated
     ? `인스턴스 공용 ${codex.data.planType ?? "Codex 계정"}`
     : codex.data?.error ?? "인스턴스 공용 ChatGPT 로그인이 필요합니다";
@@ -110,7 +112,7 @@ export function AuthStatusPanel() {
           <strong>{codex.data?.reviewProviderLabel ?? "Codex 계정"}</strong>
           {isAdmin && usesCodexAccount && <p>{codexAccountDetail}</p>}
           {isAdmin && !usesCodexAccount && (
-            <p>마지막 검증: {codex.data?.compatibleLastVerifiedAt ? new Date(codex.data.compatibleLastVerifiedAt).toLocaleString() : "없음"}</p>
+            <p>마지막 검증: {providerLastVerifiedAt ? new Date(providerLastVerifiedAt).toLocaleString() : "없음"}</p>
           )}
           <div className="review-meta-summary auth-meta">
             <span>{codex.data?.reviewModel ?? "gpt-5.5"}</span>

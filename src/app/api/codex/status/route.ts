@@ -13,8 +13,23 @@ export async function GET() {
     reviewProviderLabel: settings.providerLabel,
     reviewModel: settings.model,
     reviewStrategyMode: settings.strategyMode,
-    compatibleLastVerifiedAt: settings.compatible.lastVerifiedAt
+    compatibleLastVerifiedAt: settings.compatible.lastVerifiedAt,
+    claudeLastVerifiedAt: settings.claude.lastVerifiedAt,
+    claudeTokenSavedAt: settings.claude.tokenSavedAt
   };
+
+  if (settings.provider === "claude") {
+    // A Claude subscription token is configured in Settings; there is no Codex login to check.
+    return NextResponse.json({
+      authenticated: settings.claude.tokenConfigured,
+      requiresOpenaiAuth: false,
+      authMode: "claude",
+      email: null,
+      planType: null,
+      managedByAdmin: true,
+      ...reviewRuntimeStatus
+    });
+  }
 
   if (settings.provider === "openai_compatible") {
     return NextResponse.json({

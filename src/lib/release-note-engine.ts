@@ -7,6 +7,13 @@ import {
   type CodexReviewRuntimeSettings
 } from "./codex-review-settings";
 import { createCodexRuntime } from "./codex-runtime";
+import {
+  claudeToolEventRecord,
+  claudeUsageMetadata,
+  runClaudeAgent,
+  toClaudeEffort,
+  type ClaudeRuntimeBaseOptions
+} from "./claude-agent";
 import { runOpenAICompatibleAgent, splitPrompt, type ToolRunResult } from "./openai-compatible-agent";
 import {
   RELEASE_NOTE_OUTPUT_SCHEMA,
@@ -189,6 +196,70 @@ export class OpenAICompatibleReleaseNoteEngine implements ReleaseNoteWriter {
     });
 
     return { markdown: renderReleaseNoteMarkdown(structured), raw: trimmed, structured, usage };
+  }
+}
+
+const RELEASE_NOTE_CLAUDE_MAX_TURNS = 30;
+
+export type ClaudeReleaseNoteEngineOptions = ClaudeRuntimeBaseOptions & {
+  webTools?: boolean;
+  maxTurns?: number;
+};
+
+export class ClaudeReleaseNoteEngine implements ReleaseNoteWriter {
+  constructor(private readonly options: ClaudeReleaseNoteEngineOptions = {}) {}
+
+  async write(
+    input: ReleaseNotePromptInput,
+    onEvent?: (event: ReleaseNoteEngineEvent) => Promise<void> | void,
+    settings?: CodexReviewRuntimeSettings,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<ReleaseNoteResult> {
+    if (!settings || settings.provider !== "claude") {
+      throw new Error("ClaudeReleaseNoteEngine requires the claude provider");
+    }
+    const { system, user } = splitPrompt(buildReleaseNotePrompt(input));
+    const { raw, usage, costUsd } = await runClaudeAgent({
+      base: this.options,
+      runtime: { model: settings.model, oauthToken: settings.oauthToken },
+      system,
+      user,
+      outputSchema: RELEASE_NOTE_OUTPUT_SCHEMA,
+      workspace: input.workingDirectory ?? null,
+      effort: toClaudeEffort(settings.reasoningEffort),
+      maxTurns: this.options.maxTurns ?? RELEASE_NOTE_CLAUDE_MAX_TURNS,
+      webTools: this.options.webTools,
+      onToolEvent: (event) => emit(onEvent, claudeToolEventRecord(event)),
+      signal: options.signal
+    });
+
+    const structured = parseStructuredReleaseNote(raw);
+    await emit(onEvent, {
+      level: "info",
+      step: "codex_message",
+      message: "AI provider produced final release note response.",
+      metadata: {
+        responseBytes: Buffer.byteLength(raw, "utf8"),
+        title: structured.title,
+        highlightCount: structured.highlights.length,
+        improvementCount: structured.improvements.length,
+        fixCount: structured.fixes.length,
+        provider: settings.provider,
+        providerLabel: settings.providerLabel
+      }
+    });
+    await emit(onEvent, {
+      level: "info",
+      step: "codex_usage",
+      message: "AI provider release note usage recorded.",
+      metadata: {
+        ...claudeUsageMetadata(usage, costUsd),
+        provider: settings.provider,
+        providerLabel: settings.providerLabel
+      }
+    });
+
+    return { markdown: renderReleaseNoteMarkdown(structured), raw, structured, usage };
   }
 }
 

@@ -23,6 +23,8 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     codexHome: "/tmp/gitlab-codex-reviewer-test-codex",
     codexBin: "codex",
     codexSandboxMode: "read-only",
+    claudeConfigDir: "/tmp/gitlab-codex-reviewer-test-claude",
+    claudeBin: undefined,
     workspaceRoot: "/tmp/gitlab-codex-reviewer-test-workspaces",
     pollIntervalSeconds: 300,
     reviewConcurrency: 3,

@@ -22,6 +22,11 @@ const settingsInput = z.discriminatedUnion("provider", [
     contextWindow: z.number().int(),
     apiKey: z.string().optional(),
     clearApiKey: z.boolean().optional()
+  }),
+  z.object({
+    provider: z.literal("claude"),
+    model: z.string(),
+    oauthToken: z.string().optional()
   })
 ]);
 

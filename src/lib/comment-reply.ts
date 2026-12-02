@@ -1,9 +1,12 @@
 import type { SandboxMode, ThreadEvent, Usage } from "@openai/codex-sdk";
 import { defaultModelSettings, type CodexReviewRuntimeSettings } from "./codex-review-settings";
 import { createCodexRuntime, type CodexRuntimeBaseOptions } from "./codex-runtime";
+import { runClaudeAgent, toClaudeEffort, type ClaudeRuntimeBaseOptions } from "./claude-agent";
 import { runOpenAICompatibleAgent, splitPrompt } from "./openai-compatible-agent";
+import { selectByProvider } from "./provider-reviewer";
 
 const REPLY_MAX_OUTPUT_TOKENS = 4_096;
+const REPLY_CLAUDE_MAX_TURNS = 6;
 
 export type ReplyInput = {
   mrTitle: string;
@@ -122,15 +125,48 @@ export class CodexReplier implements Replier {
   }
 }
 
-/** Dispatches a reply to the codex or OpenAI-compatible engine by provider. */
+export type ClaudeReplierOptions = ClaudeRuntimeBaseOptions & { webTools?: boolean };
+
+/** Answers MR mentions through Claude without repository tools; the diff and thread are in the prompt. */
+export class ClaudeReplier implements Replier {
+  constructor(private readonly options: ClaudeReplierOptions = {}) {}
+
+  async reply(input: ReplyInput, settings?: CodexReviewRuntimeSettings, options: { signal?: AbortSignal } = {}): Promise<ReplyResult> {
+    if (!settings || settings.provider !== "claude") {
+      throw new Error("ClaudeReplier requires the claude provider");
+    }
+    const { system, user } = splitPrompt(buildReplyPrompt(input));
+    const { raw, usage } = await runClaudeAgent({
+      base: this.options,
+      runtime: { model: settings.model, oauthToken: settings.oauthToken },
+      system,
+      user,
+      outputSchema: null,
+      workspace: null,
+      effort: toClaudeEffort(settings.reasoningEffort),
+      maxTurns: REPLY_CLAUDE_MAX_TURNS,
+      webTools: this.options.webTools,
+      signal: options.signal
+    });
+    return { text: raw, usage };
+  }
+}
+
+/** Dispatches a reply to the codex, OpenAI-compatible or Claude engine by provider. */
 export class ProviderReplier implements Replier {
   constructor(
     private readonly codexReplier: Replier,
-    private readonly compatibleReplier: Replier
+    private readonly compatibleReplier: Replier,
+    private readonly claudeReplier?: Replier
   ) {}
 
   reply(input: ReplyInput, settings?: CodexReviewRuntimeSettings, options?: { signal?: AbortSignal }): Promise<ReplyResult> {
-    const replier = settings?.provider === "openai_compatible" ? this.compatibleReplier : this.codexReplier;
+    const replier = selectByProvider<Replier | null>(settings?.provider, {
+      codex: this.codexReplier,
+      openai_compatible: this.compatibleReplier,
+      claude: this.claudeReplier ?? null
+    });
+    if (!replier) return Promise.reject(new Error("Claude replier is not configured"));
     return replier.reply(input, settings, options);
   }
 }

@@ -82,6 +82,7 @@ COPY --from=build /app/tsconfig.json ./tsconfig.json
 RUN cp -R .next/static .next/standalone/.next/static \
   && mkdir -p \
     /app/.data/codex \
+    /app/.data/claude \
     /app/.data/workspaces \
     /app/.data/tool-cache/go-build \
     /app/.data/tool-cache/go-mod \
@@ -97,6 +98,9 @@ RUN cp -R .next/static .next/standalone/.next/static \
   && golangci-lint version \
   && eslint --version \
   && codex --version \
+  && claude_bin="$(ls -d /app/node_modules/@anthropic-ai/claude-agent-sdk-linux-*/claude | head -n 1)" \
+  && CLAUDE_CONFIG_DIR=/tmp/claude-version-check DISABLE_AUTOUPDATER=1 "$claude_bin" --version \
+  && rm -rf /tmp/claude-version-check \
   && chown -R node:node /app
 
 USER node

@@ -1,8 +1,8 @@
 # AI Provider 설정
 
-앱은 Codex SDK를 workspace 탐색과 도구 실행 runtime으로 사용합니다. admin은 Settings에서 모델 backend를 `Codex 계정` 또는 `OpenAI 호환 API`로 선택할 수 있습니다.
+앱은 Codex SDK를 workspace 탐색과 도구 실행 runtime으로 사용합니다. admin은 Settings에서 모델 backend를 `Codex 계정`, `OpenAI 호환 API`, `Claude 구독` 중에서 선택할 수 있습니다.
 
-선택한 provider는 Auto triage, MR/commit 리뷰, 릴리즈노트 작성에 인스턴스 공용으로 적용됩니다.
+선택한 provider는 Auto triage, MR/commit 리뷰, 릴리즈노트 작성, MR 댓글 멘션 답변에 인스턴스 공용으로 적용됩니다.
 
 ## Codex 계정 연결
 
@@ -47,6 +47,33 @@ vllm serve Qwen/Qwen3.6-27B \
 단순 Chat Completions API만 제공하거나 Codex가 보내는 Responses API message/tool 형식을 처리하지 못하는 서버는 연결 테스트를 통과하지 못합니다.
 
 `Unexpected message role` 오류가 발생하면 서버 연결과 모델 실행 자체는 가능하더라도, 현재 vLLM chat template가 Codex SDK의 Responses API message 형식을 처리하지 못하는 상태일 수 있습니다. vLLM과 모델 chat template 구성을 확인한 뒤 다시 검증하세요.
+
+## Claude 구독
+
+Claude Agent SDK(`@anthropic-ai/claude-agent-sdk`)로 리뷰합니다. SDK가 플랫폼별 Claude Code 바이너리를 함께 설치하므로 따로 설치할 것은 없습니다.
+
+1. Claude 구독 계정으로 로그인된 터미널에서 토큰을 발급합니다. 출력된 토큰은 어디에도 저장되지 않으니 바로 복사하세요.
+
+   ```bash
+   claude setup-token
+   ```
+
+2. Settings에서 `Claude 구독`을 고르고 모델과 토큰을 입력한 뒤 `연결 테스트 후 적용`을 누릅니다. 앱은 임시 workspace에서 Read 도구 호출과 구조화 응답을 실제로 확인하고, 검증이 실패하면 기존 활성 provider를 유지합니다. 검증도 구독 사용량을 조금 씁니다.
+3. 토큰 칸을 비우고 저장하면 기존 토큰을 유지합니다.
+
+주의:
+
+- 토큰은 발급일로부터 1년간 유효합니다. Settings에 저장일과 만료 예상일이 표시되니 만료 전에 다시 발급해 교체하세요.
+- 리뷰 사용량은 토큰을 발급한 계정의 Claude 구독 한도에서 빠집니다. 같은 계정으로 Claude Code를 직접 쓰고 있다면 한도를 함께 씁니다. 한도에 걸리면 리뷰가 `Claude 구독 사용 한도에 도달했습니다` 오류로 실패합니다.
+- 사용할 수 있는 모델은 구독 플랜에 따라 다릅니다. 플랜에서 쓸 수 없는 모델은 연결 테스트에서 걸러집니다.
+
+실행 방식:
+
+- 리뷰·트리아지·릴리즈노트는 checkout된 workspace에서 `Read`, `Grep`, `Glob`, `Bash` 도구만 쓸 수 있습니다. `REVIEW_WEB_TOOLS`가 켜져 있으면 `WebSearch`, `WebFetch`도 허용됩니다. 그 밖의 도구 호출은 거부됩니다.
+- MR 브랜치에 들어 있는 `.claude/` 설정, hook, `CLAUDE.md`, `.mcp.json`은 자동으로 불러오지 않습니다.
+- Claude Code 프로세스에는 토큰과 실행에 필요한 환경변수만 넘깁니다. 서버 `.env`의 비밀값은 넘기지 않고, Bash 명령 환경에서는 자격증명을 한 번 더 지웁니다.
+- 리뷰 결과와 도구 출력 미리보기에서 `sk-ant-`로 시작하는 값은 가립니다.
+- Claude Code 설정 디렉터리는 `.data/claude`입니다.
 
 ## Codex Home
 
@@ -109,5 +136,5 @@ Docker Compose에서는 일부 호스트에서 `bubblewrap` user namespace 생�
 - `.data/codex`와 `.data/app-secrets.json`은 commit하지 않습니다.
 - 공개 runner나 신뢰할 수 없는 서버에서 이 앱을 실행하지 않습니다.
 - 선택한 AI provider는 GitLab diff와 checkout된 파일 context를 입력으로 받습니다.
-- Reviewer Bot Token, Codex 인증, OpenAI 호환 API Key는 서버 인스턴스 권한이므로 운영 서버 접근 권한을 제한하세요.
-- OpenAI 호환 API Key는 `.data/app-secrets.json`의 key로 암호화해 DB에 저장합니다.
+- Reviewer Bot Token, Codex 인증, OpenAI 호환 API Key, Claude 구독 토큰은 서버 인스턴스 권한이므로 운영 서버 접근 권한을 제한하세요.
+- OpenAI 호환 API Key와 Claude 구독 토큰은 `.data/app-secrets.json`의 key로 암호화해 DB에 저장합니다. 화면에는 저장 여부만 표시합니다.

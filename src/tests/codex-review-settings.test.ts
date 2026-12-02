@@ -159,4 +159,103 @@ describe("CodexReviewSettingsService", () => {
 
     await db.$disconnect();
   });
+
+  it("verifies and stores a Claude subscription token without exposing it", async () => {
+    const config = testConfig();
+    const db = await testDb(config);
+    const verified: unknown[] = [];
+    const service = new CodexReviewSettingsService(db, new SecretStore(config), undefined, {
+      async verify(settings) {
+        verified.push(settings);
+      }
+    });
+    const adminId = await insertTestUser(db, { gitlabUserId: 1, username: "admin", role: "admin" });
+
+    const view = await service.updateReviewSettings(
+      { id: adminId, role: "admin" },
+      { provider: "claude", model: "claude-opus-5-5", oauthToken: "  sk-ant-oat01-first-token  " }
+    );
+
+    expect(view).toMatchObject({
+      provider: "claude",
+      providerLabel: "Claude 구독",
+      model: "claude-opus-5-5",
+      claude: { model: "claude-opus-5-5", tokenConfigured: true }
+    });
+    expect(view.claude.tokenSavedAt).toEqual(view.claude.lastVerifiedAt);
+    expect(JSON.stringify(view)).not.toContain("first-token");
+    expect(verified).toEqual([
+      expect.objectContaining({ provider: "claude", model: "claude-opus-5-5", oauthToken: "sk-ant-oat01-first-token" })
+    ]);
+    await expect(service.getEffectiveRuntimeSettings()).resolves.toMatchObject({
+      provider: "claude",
+      providerLabel: "Claude 구독",
+      model: "claude-opus-5-5",
+      oauthToken: "sk-ant-oat01-first-token"
+    });
+    await expect(service.getEffectiveReviewSettings(false)).resolves.toMatchObject({
+      provider: "claude",
+      model: "claude-opus-5-5",
+      claude: { model: null, tokenConfigured: true }
+    });
+
+    await service.updateReviewSettings({ id: adminId, role: "admin" }, { provider: "codex", model: "gpt-5.4" });
+    await expect(service.getEffectiveReviewSettings(true)).resolves.toMatchObject({
+      provider: "codex",
+      model: "gpt-5.4",
+      claude: { model: "claude-opus-5-5", tokenConfigured: true }
+    });
+    await db.$disconnect();
+  });
+
+  it("keeps the stored Claude token when the token field is blank and replaces it when given", async () => {
+    const config = testConfig();
+    const db = await testDb(config);
+    const service = new CodexReviewSettingsService(db, new SecretStore(config), undefined, { async verify() {} });
+    const adminId = await insertTestUser(db, { gitlabUserId: 1, username: "admin", role: "admin" });
+    const admin = { id: adminId, role: "admin" as const };
+
+    const first = await service.updateReviewSettings(admin, {
+      provider: "claude",
+      model: "claude-opus-5-5",
+      oauthToken: "sk-ant-oat01-first-token"
+    });
+    const kept = await service.updateReviewSettings(admin, { provider: "claude", model: "claude-sonnet-5-5", oauthToken: " " });
+    await expect(service.getEffectiveRuntimeSettings()).resolves.toMatchObject({
+      model: "claude-sonnet-5-5",
+      oauthToken: "sk-ant-oat01-first-token"
+    });
+    expect(kept.claude.tokenSavedAt).toEqual(first.claude.tokenSavedAt);
+
+    await service.updateReviewSettings(admin, { provider: "claude", model: "claude-sonnet-5-5", oauthToken: "sk-ant-oat01-second-token" });
+    await expect(service.getEffectiveRuntimeSettings()).resolves.toMatchObject({ oauthToken: "sk-ant-oat01-second-token" });
+    await db.$disconnect();
+  });
+
+  it("requires a Claude token and keeps the previous provider when verification fails", async () => {
+    const config = testConfig();
+    const db = await testDb(config);
+    const service = new CodexReviewSettingsService(db, new SecretStore(config), undefined, {
+      async verify() {
+        throw new Error("token rejected");
+      }
+    });
+    const adminId = await insertTestUser(db, { gitlabUserId: 1, username: "admin", role: "admin" });
+    const admin = { id: adminId, role: "admin" as const };
+
+    await expect(service.updateReviewSettings(admin, { provider: "claude", model: "claude-opus-5-5" })).rejects.toThrow(
+      "Claude OAuth token is required"
+    );
+    await expect(
+      service.updateReviewSettings(admin, { provider: "claude", model: "claude-opus-5-5", oauthToken: "sk-ant-oat01-bad" })
+    ).rejects.toThrow("Claude provider verification failed: token rejected");
+    await expect(
+      service.updateReviewSettings(admin, { provider: "claude", model: "claude-opus-5-5", oauthToken: "has space" })
+    ).rejects.toBeInstanceOf(CodexReviewSettingsError);
+    await expect(service.getEffectiveReviewSettings(true)).resolves.toMatchObject({
+      provider: "codex",
+      claude: { tokenConfigured: false }
+    });
+    await db.$disconnect();
+  });
 });
